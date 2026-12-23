@@ -1,5 +1,5 @@
-// Integration tests against the real dev server (simple-test-server.js)
-// Validates JWT and signed token handling and Mongo fallback behavior.
+// Integration tests against the compiled backend server.
+// Validates JWT handling and shared-resource behavior with MongoDB.
 
 const path = require('path');
 const { spawn } = require('child_process');
@@ -37,15 +37,14 @@ function request(method, url, body = null, headers = {}) {
   });
 }
 
-// Start the simple-test-server with custom env on a given port; returns {proc, waitReady}
+// Start the backend server with custom env on a given port.
 function startServer(env = {}, port) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(__dirname, '..', 'simple-test-server.js')], {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'dist', 'server.js')], {
       env: {
         ...process.env,
+        NODE_ENV: 'development',
         PORT: String(port),
-        // Point data file to a temp path isolated per mode
-        DATA_PATH: path.join(__dirname, `.data_test_${port}.json`),
         ...env,
       },
       cwd: path.join(__dirname, '..'),
@@ -53,9 +52,11 @@ function startServer(env = {}, port) {
     });
 
     let ready = false;
+    let startupOutput = '';
     const onData = (buf) => {
       const s = buf.toString();
-      if (!ready && s.includes('Server is running') || s.includes('Test server running')) {
+      startupOutput += s;
+      if (!ready && (s.includes('Server is running') || s.includes('Test server running'))) {
         ready = true;
         resolve({ proc: child });
       }
@@ -80,7 +81,7 @@ function startServer(env = {}, port) {
       }
       if (!ready) {
         try { child.kill(); } catch (_) {}
-        reject(new Error('Server did not become ready in time'));
+        reject(new Error(`Server did not become ready in time. Output: ${startupOutput}`));
       }
     })();
   });
@@ -96,7 +97,7 @@ function getRandomPort() {
   return 5000 + Math.floor(Math.random() * 1000);
 }
 
-describe('Real server integration: JWT/signed tokens + Mongo fallback', () => {
+describe('Real server integration: MongoDB-backed API', () => {
   jest.setTimeout(60000);
 
   const staffReg = `staff_${Date.now()}`;
@@ -104,7 +105,7 @@ describe('Real server integration: JWT/signed tokens + Mongo fallback', () => {
   // Must satisfy complexity: upper, lower, digit, special, min 8
   const password = 'Passw0rd!';
 
-  const runSuite = async (name, env) => {
+  const runSuite = async (env) => {
     const port = getRandomPort();
     const base = `http://127.0.0.1:${port}`;
     let child;
@@ -116,7 +117,7 @@ describe('Real server integration: JWT/signed tokens + Mongo fallback', () => {
       expect(health.status).toBe(200);
 
       // Register staff and student
-      const rStaff = await request('POST', `${base}/api/auth/register`, { registrationNumber: staffReg, password, role: 'staff', subject: 'Math' });
+      const rStaff = await request('POST', `${base}/api/auth/register`, { registrationNumber: staffReg, password, role: 'staff', year: '1', semester: '1', subject: 'Math' });
       expect([200, 201]).toContain(rStaff.status);
       const staffToken = rStaff.json && rStaff.json.token;
       expect(typeof staffToken).toBe('string');
@@ -191,26 +192,20 @@ describe('Real server integration: JWT/signed tokens + Mongo fallback', () => {
     }
   };
 
-  test('Memory-only mode uses signed_ tokens', async () => {
-    await runSuite('memory', {
-      // Ensure Mongo is not used
-      MONGODB_URI: '',
-      JWT_SECRET: 'test-secret',
-    });
-  });
-
-  test('Mongo mode uses JWT tokens (mongodb-memory-server)', async () => {
-    // Spin up in-memory Mongo and pass its URI
-    const { MongoMemoryServer } = require('mongodb-memory-server');
-    const mongod = await MongoMemoryServer.create();
-    const uri = mongod.getUri();
+  test('Mongo mode uses JWT tokens', async () => {
+    const mongod = process.env.MONGODB_URI
+      ? null
+      : await require('mongodb-memory-server').MongoMemoryServer.create();
+    const uri = process.env.MONGODB_URI || mongod.getUri();
     try {
-      await runSuite('mongo', {
+      await runSuite({
         MONGODB_URI: uri,
-        JWT_SECRET: 'test-secret',
+        JWT_SECRET: process.env.JWT_SECRET || 'test-secret',
       });
     } finally {
-      await mongod.stop();
+      if (mongod) {
+        await mongod.stop();
+      }
     }
   });
 });

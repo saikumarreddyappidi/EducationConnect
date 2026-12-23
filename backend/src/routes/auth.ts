@@ -50,10 +50,6 @@ const connectStudentToTeacher = async (
     student.teacherCodes.push(codeToStore);
   }
 
-  if (!student.teacherCode) {
-    student.teacherCode = codeToStore;
-  }
-
   await student.save();
 
   return res.json({
@@ -157,7 +153,6 @@ router.post('/register', [
         if (!teacher) {
           return res.status(400).json({ message: 'Invalid teacher code' });
         }
-        userData.teacherCode = teacherCode;
         userData.teacherCodes = [teacherCode];
       }
     } else if (role === 'staff') {
