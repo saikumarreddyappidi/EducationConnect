@@ -220,7 +220,9 @@ export const getForumQuizzes = asyncHandler(async (req: Request, res: Response) 
     const students = studentIds.length
       ? await User.find({ _id: { $in: studentIds } }).select('registrationNumber').lean()
       : [];
-    const registrationById = new Map(students.map((student) => [student._id.toString(), student.registrationNumber]));
+    const registrationById = new Map(
+      students.map((student) => [(student._id as Types.ObjectId).toHexString(), student.registrationNumber])
+    );
 
     res.json(
       quizzes.map((quiz) => ({
