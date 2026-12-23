@@ -2,7 +2,7 @@
   "name": "nannotes-frontend",
   "version": "0.1.0",
   "private": true,
-  "homepage": "https://saikumarreddyappidi.github.io/NANNOTES",
+  "homepage": "https://saikumarreddyappidi.github.io/EducationConnect",
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.3",
     "@reduxjs/toolkit": "^1.9.7",
