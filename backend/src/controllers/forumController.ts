@@ -218,9 +218,13 @@ export const getForumQuizzes = asyncHandler(async (req: Request, res: Response) 
       : [];
     const studentIds = [...new Set(attempts.map((attempt) => attempt.student.toString()))];
     const students = studentIds.length
-      ? await User.find({ _id: { $in: studentIds } }).select('registrationNumber').lean()
+      ? await User.find({ _id: { $in: studentIds } })
+          .select('registrationNumber')
+          .lean<Array<{ _id: Types.ObjectId; registrationNumber: string }>>()
       : [];
-    const registrationById = new Map(students.map((student) => [student._id.toString(), student.registrationNumber]));
+    const registrationById = new Map(
+      students.map((student) => [student._id.toHexString(), student.registrationNumber])
+    );
 
     res.json(
       quizzes.map((quiz) => ({

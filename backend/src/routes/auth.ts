@@ -50,10 +50,6 @@ const connectStudentToTeacher = async (
     student.teacherCodes.push(codeToStore);
   }
 
-  if (!student.teacherCode) {
-    student.teacherCode = codeToStore;
-  }
-
   await student.save();
 
   return res.json({
@@ -157,7 +153,6 @@ router.post('/register', [
         if (!teacher) {
           return res.status(400).json({ message: 'Invalid teacher code' });
         }
-        userData.teacherCode = teacherCode;
         userData.teacherCodes = [teacherCode];
       }
     } else if (role === 'staff') {
@@ -319,7 +314,7 @@ router.get('/me', auth, async (req: any, res: any) => {
 router.post('/connect-teacher', auth, async (req: any, res: any) => {
   try {
     const { teacherCode, staffId } = req.body;
-    return connectStudentToTeacher(req, res, { teacherCode, staffId });
+    return await connectStudentToTeacher(req, res, { teacherCode, staffId });
   } catch (error: any) {
     console.error('Connect teacher error:', error);
     res.status(500).json({ error: 'Server error while connecting to teacher' });
@@ -329,7 +324,7 @@ router.post('/connect-teacher', auth, async (req: any, res: any) => {
 router.post('/connect-staff', auth, async (req: any, res: any) => {
   try {
     const { staffId } = req.body;
-    return connectStudentToTeacher(req, res, { staffId });
+    return await connectStudentToTeacher(req, res, { staffId });
   } catch (error: any) {
     console.error('Connect staff error:', error);
     res.status(500).json({ error: 'Server error while connecting to staff' });
